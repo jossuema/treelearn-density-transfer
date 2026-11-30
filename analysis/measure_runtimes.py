@@ -14,7 +14,7 @@ The method, and it has to be respected for the numbers to mean anything:
   - The JSON is written after each plot, so it is possible to stop and keep what has
     been measured up to that point.
 
-The SegmentAnyTree time is NOT measured here: it is in sat_run_result.json, measured
+The SegmentAnyTree time is NOT measured here: it is in results/gpu_runtimes.json, measured
 on Modal on a T4 GPU. The hardware asymmetry is real and has to be said out loud, not
 hidden.
 

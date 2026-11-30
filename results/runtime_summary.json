@@ -8,19 +8,23 @@
   "throughput": {
     "WS": 17230800.653594773,
     "AMS3D": 571.3207237089799,
-    "SAT": NaN
+    "SAT": 1291.7613850207
   },
   "one_pass_s": {
     "WS": 0.28719999999999996,
     "AMS3D": 5860.0199999999995,
-    "SAT": 3905.4
+    "SAT": 2922.7000000000003,
+    "FF3D": 36710.7,
+    "TreeLite3D": 61
   },
   "configs": {
     "SAT": 1,
+    "FF3D": 1,
+    "TreeLite3D": 23,
     "AMS3D": 25,
     "WS": 16
   },
   "points_cpu": 3447446,
-  "points_gpu": 0,
+  "points_gpu": 3775431,
   "ams_measurements": 22
 }

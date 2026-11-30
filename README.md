@@ -45,10 +45,10 @@ results/    aggregated and per-plot numbers, no coordinates
 |---|---|---|
 | Overall comparison: recall, precision and F1 by site and pooled, with plot bootstrap intervals and paired differences | `analysis/main_evaluation.py`, `analysis/paired_comparison.py` | `main_evaluation.json`, `paired_comparison.json` |
 | Crown strata and species | `analysis/main_evaluation.py`, `analysis/species_recall.py`, `analysis/species_table.py` | `main_evaluation.json`, `species_recall.json` |
-| Configuration: the 25 AMS3D settings per plot and AMS3D chosen on the other plots, the 16 watershed settings, TreeLite3D's published defaults and its sweep | `analysis/ams3d_grid.py`, `analysis/review_checks.py`, `modal/watershed_sweep.py`, `analysis/treelite_results.py`, `modal/run_treelite.py` | `ams3d_grid.json`, `review_checks.json`, `watershed_sweep.json`, `treelite_evaluation.json` |
+| Configuration: the 25 AMS3D settings per plot and AMS3D chosen on the other plots of the same site or of both sites, the 16 watershed settings, TreeLite3D's published defaults and its sweep | `analysis/ams3d_grid.py`, `analysis/review_checks.py`, `modal/watershed_sweep.py`, `analysis/treelite_results.py`, `modal/run_treelite.py` | `ams3d_grid.json`, `review_checks.json`, `watershed_sweep.json`, `treelite_evaluation.json` |
 | Evaluation rules: matching tolerance, optimal assignment, a single matching protocol, scored region against the whole tile | `analysis/main_evaluation.py`, `analysis/review_checks2.py`, `modal/single_protocol_metrics.py` | `main_evaluation.json`, `consistent_results.json` |
 | Crown overlap index | `analysis/crown_jaccard.py`, `modal/jaccard.py` | `crown_jaccard.json`, `jaccard.json` |
-| Computing cost | `analysis/measure_runtimes.py`, `analysis/runtime_table.py` | `measure_runtimes.json`, `runtime_summary.json` |
+| Computing cost | `analysis/measure_runtimes.py`, `analysis/runtime_table.py` | `measure_runtimes.json`, `gpu_runtimes.json`, `runtime_summary.json` |
 | What a uniform random detector recovers, and control of multiple tests | `analysis/chance_floor.py`, `analysis/multiplicity.py` | `chance_floor.json`, `multiplicity.json` |
 | Return density: controlled thinning of the dense site | see below | `thinning_*.json` |
 

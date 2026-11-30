@@ -77,6 +77,32 @@
         "precision": 0.814,
         "f1": 0.721
       }
+    },
+    "leave-one-out validated, both sites": {
+      "cham": {
+        "TP": 567,
+        "ND": 684,
+        "NR": 894,
+        "recall": 0.634,
+        "precision": 0.829,
+        "f1": 0.719
+      },
+      "pell": {
+        "TP": 334,
+        "ND": 415,
+        "NR": 543,
+        "recall": 0.615,
+        "precision": 0.805,
+        "f1": 0.697
+      },
+      "global": {
+        "TP": 901,
+        "ND": 1099,
+        "NR": 1437,
+        "recall": 0.627,
+        "precision": 0.82,
+        "f1": 0.711
+      }
     }
   },
   "B_non_inferiority": {
@@ -213,6 +239,74 @@
           ],
           "non_inferior": true,
           "equivalent": true
+        }
+      }
+    },
+    "leave-one-out validated, both sites": {
+      "cham": {
+        "recall": {
+          "diff": 0.073,
+          "p5": 0.037,
+          "ci95": [
+            0.028,
+            0.094
+          ],
+          "non_inferior": true,
+          "equivalent": false
+        },
+        "f1": {
+          "diff": 0.039,
+          "p5": 0.014,
+          "ci95": [
+            0.006,
+            0.059
+          ],
+          "non_inferior": true,
+          "equivalent": false
+        }
+      },
+      "pell": {
+        "recall": {
+          "diff": 0.009,
+          "p5": -0.017,
+          "ci95": [
+            -0.021,
+            0.041
+          ],
+          "non_inferior": true,
+          "equivalent": true
+        },
+        "f1": {
+          "diff": 0.036,
+          "p5": 0.004,
+          "ci95": [
+            -0.001,
+            0.082
+          ],
+          "non_inferior": true,
+          "equivalent": false
+        }
+      },
+      "global": {
+        "recall": {
+          "diff": 0.049,
+          "p5": 0.016,
+          "ci95": [
+            0.01,
+            0.072
+          ],
+          "non_inferior": true,
+          "equivalent": false
+        },
+        "f1": {
+          "diff": 0.038,
+          "p5": 0.019,
+          "ci95": [
+            0.015,
+            0.061
+          ],
+          "non_inferior": true,
+          "equivalent": false
         }
       }
     }

@@ -2,8 +2,8 @@
 
   A. AMS3D without looking at the test plot. The study uses the best of 25 settings,
      chosen on the same plot that is scored (oracle). Here the operational version is
-     added: cell (i, j) of the 5x5 grid is chosen on the OTHER plots of the same site
-     and applied to the excluded plot. The grids belong to each plot, because they
+     added: cell (i, j) of the 5x5 grid is chosen on the OTHER plots, either of the same
+     site or of both sites (the 21 other plots), and applied to the excluded plot. The grids belong to each plot, because they
      come out of its allometry, so what transfers is the position in the grid, the
      same as eval_controlled.py did.
   B. Non-inferiority of SegmentAnyTree against AMS3D with a margin of 0.05. The 5th
@@ -128,7 +128,8 @@ for s, f in (("cham", "e1_best_per_plot_cham.csv"), ("pell", "e1_best_per_plot_p
         m = re.search(r"_m1_(\d+)_m2_(\d+)$", r["cfg"])
         carta[(s, r["plot"])] = (int(m.group(1)), int(m.group(2)))
 
-sel = {"reported oracle": {}, "oracle, our F1": {}, "leave-one-out validated": {}}
+sel = {"reported oracle": {}, "oracle, our F1": {}, "leave-one-out validated": {},
+       "leave-one-out validated, both sites": {}}
 for (s, p), configs in table.items():
     # the reported oracle
     obj = carta[(s, p)]
@@ -140,6 +141,10 @@ for (s, p), configs in table.items():
     others = [q for q in SITES[s] if q != p]
     best = max(configs, key=lambda ij: f1(*[sum(table[(s, q)][ij][k] for q in others) for k in range(3)]))
     sel["leave-one-out validated"][(s, p)] = configs[best]
+    # leaving one out over the other 21 plots of both sites, the variant the manuscript reports
+    others21 = [(s2, q) for s2, qs in SITES.items() for q in qs if (s2, q) != (s, p)]
+    best21 = max(configs, key=lambda ij: f1(*[sum(table[o][ij][k] for o in others21) for k in range(3)]))
+    sel["leave-one-out validated, both sites"][(s, p)] = configs[best21]
 
 res_A = {}
 for name, d in sel.items():
@@ -170,7 +175,7 @@ def sat_rows(s):
 
 
 res_B = {}
-for name in ("reported oracle", "leave-one-out validated"):
+for name in ("reported oracle", "leave-one-out validated", "leave-one-out validated, both sites"):
     res_B[name] = {}
     for s in ("cham", "pell", "global"):
         sat = sat_rows(s)
