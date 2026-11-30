@@ -91,7 +91,7 @@ def f1(tp, nd, nr):
 def dets_ams(plot):
     """The 25 settings of a plot with their position (i, j) in the grid."""
     out = []
-    for f in glob.glob(os.path.join(AMSDIR, f"e1_dets_{plot}_AMS3DE_las_{plot}_m1_*_m2_*.csv")):
+    for f in sorted(glob.glob(os.path.join(AMSDIR, f"e1_dets_{plot}_AMS3DE_las_{plot}_m1_*_m2_*.csv"))):
         m = re.search(r"_m1_(\d+)_m2_(\d+)\.csv$", f)
         x, y = [], []
         for r in csv.DictReader(open(f)):
@@ -136,14 +136,15 @@ for (s, p), configs in table.items():
     o = [c for c in dets_ams(p) if (c["m1"], c["m2"]) == obj][0]
     sel["reported oracle"][(s, p)] = configs[(o["i"], o["j"])]
     # oracle with our F1
-    sel["oracle, our F1"][(s, p)] = max(configs.values(), key=lambda t: f1(*t))
+    # ties (equal F1) go to the later grid position, so the choice does not depend on file order
+    sel["oracle, our F1"][(s, p)] = configs[max(sorted(configs), key=lambda ij: (f1(*configs[ij]), ij))]
     # leaving one out within the same site
     others = [q for q in SITES[s] if q != p]
-    best = max(configs, key=lambda ij: f1(*[sum(table[(s, q)][ij][k] for q in others) for k in range(3)]))
+    best = max(sorted(configs), key=lambda ij: (f1(*[sum(table[(s, q)][ij][k] for q in others) for k in range(3)]), ij))
     sel["leave-one-out validated"][(s, p)] = configs[best]
     # leaving one out over the other 21 plots of both sites, the variant the manuscript reports
     others21 = [(s2, q) for s2, qs in SITES.items() for q in qs if (s2, q) != (s, p)]
-    best21 = max(configs, key=lambda ij: f1(*[sum(table[o][ij][k] for o in others21) for k in range(3)]))
+    best21 = max(sorted(configs), key=lambda ij: (f1(*[sum(table[o][ij][k] for o in others21) for k in range(3)]), ij))
     sel["leave-one-out validated, both sites"][(s, p)] = configs[best21]
 
 res_A = {}
