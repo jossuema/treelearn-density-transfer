@@ -46,6 +46,25 @@ BUF = 1.5
 MIN_PTS = 10
 NBOOT = 2000
 RNG = np.random.default_rng(0)
+
+
+def draw_plots(sites, rng):
+    """One bootstrap draw of plot positions, stratified by site.
+
+    sites holds the site of each plot, in order. Plots are drawn with replacement
+    within each site, so a resample of the two sites together always keeps 7
+    Chamrousse and 15 Pellizzano plots; for a single site this is plain plot
+    resampling and gives the same draw as before. It is the same draw, in the same
+    order, as extra_analyses.py in the companion repository
+    (github.com/jossuema/pretrained-tree-detectors-als), so both give the same
+    intervals.
+    """
+    groups = {}
+    for i, s in enumerate(sites):
+        groups.setdefault(s, []).append(i)
+    return [g[j] for g in groups.values() for j in rng.integers(0, len(g), len(g))]
+
+
 # Strata by number of ALS returns inside the crown (the same rule we have been using)
 DOM, SUP = 300, 50
 

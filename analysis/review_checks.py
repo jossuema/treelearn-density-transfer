@@ -30,7 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(HERE)
 ROOT = os.environ.get("TREELEARN_ROOT") or os.path.dirname(BASE)
 sys.path.insert(0, os.path.join(BASE, "modal"))
-from evaluation_core import region, BASE as DATA  # noqa: E402
+from evaluation_core import draw_plots, region, BASE as DATA  # noqa: E402
 
 TREES = json.load(open(os.path.join(BASE, "viewer", "data", "trees.json")))
 AMSDIR = os.path.join(DATA, "ams_port", "out")
@@ -70,15 +70,18 @@ def optimal(dx, dy, rx, ry, dmax=D):
 
 
 # ----------------------------------------------------------------- utilities
-def boot(rows, fn, q=(2.5, 97.5)):
-    """rows: one tuple of counts per plot. fn(sum of rows) -> scalar."""
+def boot(rows, fn, q=(2.5, 97.5), sites=None):
+    """rows: one tuple of counts per plot. fn(sum of rows) -> scalar.
+
+    sites: the site of each row; with both sites the resampling is stratified by site."""
     rows = [np.asarray(f, float) for f in rows]
     rng = np.random.default_rng(0)
+    sites = sites or ["one"] * len(rows)
     v = []
     for _ in range(NB):
-        idx = rng.integers(0, len(rows), len(rows))
+        idx = draw_plots(sites, rng)
         v.append(fn(sum(rows[i] for i in idx)))
-    return [round(float(np.percentile(v, x)), 3) for x in q]
+    return [round(float(np.percentile(v, x)), 3) + 0.0 for x in q]  # + 0.0 turns -0.0 into 0.0
 
 
 def f1(tp, nd, nr):
@@ -185,8 +188,10 @@ for name in ("reported oracle", "leave-one-out validated", "leave-one-out valida
             sit, p = k.split("/")
             atp, and_, anr = sel[name][(sit, p)]
             rows.append((tp, nd, nr, atp, and_))
-        dr = boot(rows, lambda t: t[0] / t[2] - t[3] / t[2], q=(5, 2.5, 50, 95, 97.5))
-        df1 = boot(rows, lambda t: f1(t[0], t[1], t[2]) - f1(t[3], t[4], t[2]), q=(5, 2.5, 50, 95, 97.5))
+        st = [k.split("/")[0] for k, _ in sat]
+        dr = boot(rows, lambda t: t[0] / t[2] - t[3] / t[2], q=(5, 2.5, 50, 95, 97.5), sites=st)
+        df1 = boot(rows, lambda t: f1(t[0], t[1], t[2]) - f1(t[3], t[4], t[2]), q=(5, 2.5, 50, 95, 97.5),
+                   sites=st)
         tot = np.sum(np.array(rows, float), 0)
         pr = tot[0] / tot[2] - tot[3] / tot[2]
         pf = f1(tot[0], tot[1], tot[2]) - f1(tot[3], tot[4], tot[2])

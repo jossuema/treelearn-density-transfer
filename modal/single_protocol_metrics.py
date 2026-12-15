@@ -36,19 +36,38 @@ def metrics(TP, NR, ND):
     return R, P, (2 * P * R / (P + R) if P + R else 0.0)
 
 
+def draw_plots(sites, rng):
+    """One bootstrap draw of plot positions, stratified by site.
+
+    sites holds the site of each plot, in order. Plots are drawn with replacement
+    within each site, so a resample of the two sites together always keeps 7
+    Chamrousse and 15 Pellizzano plots; for a single site this is plain plot
+    resampling and gives the same draw as before. It is the same draw, in the same
+    order, as extra_analyses.py in the companion repository
+    (github.com/jossuema/pretrained-tree-detectors-als), so both give the same
+    intervals.
+    """
+    groups = {}
+    for i, s in enumerate(sites):
+        groups.setdefault(s, []).append(i)
+    return [g[j] for g in groups.values() for j in rng.integers(0, len(g), len(g))]
+
+
 def aggregate(keys, met, d):
     """Adds TP, ND and NR over a set of plots and gets the interval by bootstrap.
 
     The seed is reset on every call so that the result does not depend on the
-    order in which the aggregates are asked for.
+    order in which the aggregates are asked for. With both sites the resampling is
+    stratified by site.
     """
     ps = [TREES[k]["met"][met][d] for k in keys if k in TREES]
+    sites = [k.split("/")[0] for k in keys if k in TREES]
     TP = sum(p["TP"] for p in ps); ND = sum(p["ND"] for p in ps); NR = sum(p["NR"] for p in ps)
     R, P, F = metrics(TP, NR, ND)
     rng = np.random.default_rng(0)
     Rs, Ps, Fs = [], [], []
     for _ in range(NBOOT):
-        idx = rng.integers(0, len(ps), len(ps))
+        idx = draw_plots(sites, rng)
         tp = sum(ps[i]["TP"] for i in idx)
         nd = sum(ps[i]["ND"] for i in idx)
         nr = sum(ps[i]["NR"] for i in idx)

@@ -24,7 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(HERE)
 ROOT = os.environ.get("TREELEARN_ROOT") or os.path.dirname(BASE)
 sys.path.insert(0, os.path.join(BASE, "modal"))
-from evaluation_core import reference, region, SITES  # noqa: E402
+from evaluation_core import draw_plots, reference, region, SITES  # noqa: E402
 
 OUTPUT = os.path.join(ROOT, "treelite_output")
 D = 3.5
@@ -85,14 +85,17 @@ def load():
     return settings
 
 
-def aggregate(ps, seed=0):
+def aggregate(ps, seed=0, sites=None):
+    """Pooled metrics and percentile intervals from resampling plots, stratified by
+    site when the plots come from both sites (sites: the site of each plot)."""
     TP = sum(p["TP"] for p in ps); ND = sum(p["ND"] for p in ps)
     NR = sum(p["NR"] for p in ps)
     r, pr, f1 = metrics(TP, NR, ND)
     rng = np.random.default_rng(seed)
+    sites = sites or ["one"] * len(ps)
     Rs, Ps, Fs = [], [], []
     for _ in range(NB):
-        i = rng.integers(0, len(ps), len(ps))
+        i = draw_plots(sites, rng)
         a, b, c = (sum(ps[j][x] for j in i) for x in ("TP", "ND", "NR"))
         rr, pp, ff = metrics(a, c, b)
         Rs.append(rr); Ps.append(pp); Fs.append(ff)
@@ -130,7 +133,7 @@ def main():
         for k in keys if k in settings.get("t1", {})}
     output["sweep"] = {}
     for et in sorted(settings):
-        row = {sit: aggregate([settings[et][k] for k in ks])
+        row = {sit: aggregate([settings[et][k] for k in ks], sites=[k.split("/")[0] for k in ks])
                for sit, ks in list(sites.items()) + [("Both", keys)]}
         output["sweep"][et] = {s: {m: v[m] for m in ("recall", "precision", "f1", "TP", "ND", "NR")}
                                for s, v in row.items()}
@@ -139,7 +142,7 @@ def main():
     for name, et in (("default", "t1"), ("oracle", best)):
         output[name] = {"tuning": et}
         for sit, ks in list(sites.items()) + [("Both", keys)]:
-            v = aggregate([settings[et][k] for k in ks])
+            v = aggregate([settings[et][k] for k in ks], sites=[k.split("/")[0] for k in ks])
             output[name][sit] = v
             print(f"{name + ' (' + et + ')':22} {sit:12} {v['recall']:>6.3f} "
                   f"{str(v['recall_ci']):>16} {v['precision']:>6.3f} "
@@ -154,7 +157,7 @@ def main():
         ps_lopo[k] = settings[e][k]
     output["leave_one_out"] = {"selected": chosen}
     for sit, ks in list(sites.items()) + [("Both", keys)]:
-        v = aggregate([ps_lopo[k] for k in ks])
+        v = aggregate([ps_lopo[k] for k in ks], sites=[k.split("/")[0] for k in ks])
         output["leave_one_out"][sit] = v
         print(f"{'one out':22} {sit:12} {v['recall']:>6.3f} "
               f"{str(v['recall_ci']):>16} {v['precision']:>6.3f} "

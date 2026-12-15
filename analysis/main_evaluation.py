@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(HERE)
 ROOT = os.environ.get("TREELEARN_ROOT") or os.path.dirname(BASE)
 sys.path.insert(0, os.path.join(BASE, "modal"))
-from evaluation_core import SITES, reference, region  # noqa: E402
+from evaluation_core import SITES, draw_plots, reference, region  # noqa: E402
 
 MET = ("SAT", "AMS3D", "FF3D", "TreeLite3D", "WS")
 DIST = (2.5, 3.5, 5.0)
@@ -84,13 +84,16 @@ def count(data, keys, met, dmax, buf=1.5, optimal=False, whole_tile=False):
     return out
 
 
-def aggregate(ps, seed=0):
+def aggregate(ps, seed=0, sites=None):
+    """Pooled metrics and 95 % percentile intervals from resampling plots, stratified
+    by site when the plots come from both sites (sites: the site of each plot)."""
     TP, ND, NR = (sum(p[c] for p in ps) for c in ("TP", "ND", "NR"))
     r, p, f1 = metrics(TP, NR, ND)
     rng = np.random.default_rng(seed)
+    sites = sites or ["one"] * len(ps)
     R, P, F = [], [], []
     for _ in range(NB):
-        i = rng.integers(0, len(ps), len(ps))
+        i = draw_plots(sites, rng)
         a, b, c = (sum(ps[j][x] for j in i) for x in ("TP", "ND", "NR"))
         rr, pp, ff = metrics(a, c, b)
         R.append(rr); P.append(pp); F.append(ff)
@@ -129,8 +132,8 @@ def main():
     base = {m: {n: count(data, ks, m, 3.5) for n, ks in groups} for m in MET}
     for m in MET:
         row = f"{m:12} "
-        for n, _ in groups:
-            v = aggregate(base[m][n])
+        for n, ks in groups:
+            v = aggregate(base[m][n], sites=[k.split("/")[0] for k in ks])
             output["main"].setdefault(n, {})[m] = v
             row += f" {v['recall']:.3f}/{v['precision']:.3f}/{v['f1']:.3f}      "
         print(row)

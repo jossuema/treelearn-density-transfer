@@ -7,7 +7,9 @@ distance alone, D = 3.5 m):
     TreeLite3D       the sweep, with the setting the leave-one-out protocol picks
 
 The differences are computed paired: plots are resampled, not methods, so the interval
-captures that the two methods saw exactly the same plots.
+captures that the two methods saw exactly the same plots. When the two sites are pooled
+the resampling is stratified by site: every resample keeps 7 Chamrousse and 15
+Pellizzano plots.
 
 Usage: python3 analysis/paired_comparison.py
 """
@@ -22,7 +24,7 @@ BASE = os.path.dirname(HERE)
 ROOT = os.environ.get("TREELEARN_ROOT") or os.path.dirname(BASE)
 sys.path.insert(0, os.path.join(BASE, "modal"))
 sys.path.insert(0, HERE)
-from evaluation_core import SITES  # noqa: E402
+from evaluation_core import SITES, draw_plots  # noqa: E402
 from treelite_results import load, f1_of, metrics  # noqa: E402
 
 NB = 2000
@@ -51,13 +53,14 @@ def gather():
     return data, keys, best
 
 
-def aggregate(ps, seed=0):
+def aggregate(ps, seed=0, sites=None):
     TP, ND, NR = (sum(p[x] for p in ps) for x in ("TP", "ND", "NR"))
     r, pr, f1 = metrics(TP, NR, ND)
     rng = np.random.default_rng(seed)
+    sites = sites or ["one"] * len(ps)
     Rs, Fs = [], []
     for _ in range(NB):
-        i = rng.integers(0, len(ps), len(ps))
+        i = draw_plots(sites, rng)
         a, b, c = (sum(ps[j][x] for j in i) for x in ("TP", "ND", "NR"))
         rr, _, ff = metrics(a, c, b)
         Rs.append(rr); Fs.append(ff)
@@ -72,9 +75,10 @@ def difference(a, b, ks, seed=0):
     ra = sum(a[k]["TP"] for k in ks) / sum(a[k]["NR"] for k in ks)
     rb = sum(b[k]["TP"] for k in ks) / sum(b[k]["NR"] for k in ks)
     rng = np.random.default_rng(seed)
+    sites = [k.split("/")[0] for k in ks]
     v = []
     for _ in range(NB):
-        i = rng.integers(0, len(ks), len(ks))
+        i = draw_plots(sites, rng)
         kk = [ks[j] for j in i]
         na = sum(a[k]["NR"] for k in kk); nb = sum(b[k]["NR"] for k in kk)
         v.append((sum(a[k]["TP"] for k in kk) / na if na else 0)
@@ -95,7 +99,7 @@ def main():
     for m in ORDER:
         row = f"{m:12} "
         for n, ks in groups:
-            v = aggregate([data[m][k] for k in ks])
+            v = aggregate([data[m][k] for k in ks], sites=[k.split("/")[0] for k in ks])
             output["per_site"].setdefault(n, {})[m] = v
             row += (f"{v['recall']:.3f} {str(v['recall_ci']):>14} "
                      f"{v['precision']:.3f} {v['f1']:.3f} | ")
