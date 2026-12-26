@@ -14,8 +14,8 @@ their released weights without retraining, and two classical methods tuned on ea
 (an adaptive 3-D mean shift, AMS3D, and a canopy height model watershed). Detections are
 matched one to one with stem positions within 3.5 m, and confidence intervals come from
 resampling plots, stratified by site when the two sites are pooled: every resample keeps
-7 Chamrousse and 15 Pellizzano plots, the same draw as our companion full-length study on
-the same plots, whose code will be released with its manuscript.
+7 Chamrousse and 15 Pellizzano plots, the same draw as the companion repository
+[pretrained-tree-detectors-als](https://github.com/jossuema/pretrained-tree-detectors-als).
 
 ## What is and is not here
 

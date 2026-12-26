@@ -43,8 +43,9 @@ def draw_plots(sites, rng):
     within each site, so a resample of the two sites together always keeps 7
     Chamrousse and 15 Pellizzano plots; for a single site this is plain plot
     resampling and gives the same draw as before. It is the same draw, in the same
-    order, as extra_analyses.py in the code of our companion study on the same
-    plots (to be released with its manuscript), so both give the same intervals.
+    order, as extra_analyses.py in the companion repository
+    (github.com/jossuema/pretrained-tree-detectors-als), so both give the same
+    intervals.
     """
     groups = {}
     for i, s in enumerate(sites):
