@@ -1,7 +1,11 @@
 # Pretrained 3-D networks and classical methods for individual tree detection from airborne LiDAR
 
+Code for the letter *Comparison of Pretrained 3-D Networks and Tuned Classical Methods for
+Individual Tree Detection in Temperate Forest*, in preparation for *IEEE Geoscience and
+Remote Sensing Letters*.
+
 Evaluation code and aggregated results by Manuel Josue Malla Campoverde, Walter Andres
-Osorio Tinitana and Eduardo Tusa (Universidad Tecnica de Machala).
+Osorio Tinitana and Eduardo Tusa (Universidad Técnica de Machala).
 
 Five individual tree detection methods are scored on 22 alpine ALS plots, in France and
 Italy, against a field inventory of 1437 trees and under a single evaluation protocol:
@@ -10,8 +14,8 @@ their released weights without retraining, and two classical methods tuned on ea
 (an adaptive 3-D mean shift, AMS3D, and a canopy height model watershed). Detections are
 matched one to one with stem positions within 3.5 m, and confidence intervals come from
 resampling plots, stratified by site when the two sites are pooled: every resample keeps
-7 Chamrousse and 15 Pellizzano plots, the same draw as the companion repository
-[pretrained-tree-detectors-als](https://github.com/jossuema/pretrained-tree-detectors-als).
+7 Chamrousse and 15 Pellizzano plots, the same draw as our companion full-length study on
+the same plots, whose code will be released with its manuscript.
 
 ## What is and is not here
 
