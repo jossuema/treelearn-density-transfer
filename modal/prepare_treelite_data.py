@@ -17,6 +17,9 @@ Since there is no per-point annotation, semantic_gt and instance_gt go to zero. 
 serve the model's internal metrics, not prediction.
 
 Usage: MODAL_PROFILE=<your-profile> modal run modal/prepare_treelite_data.py
+The two variants of the intensity check (run_treelite.py::intensity_check):
+    modal run modal/prepare_treelite_data.py --dest test_iqr --scale quartiles
+    modal run modal/prepare_treelite_data.py --dest test_cte --scale constant
 """
 import modal
 
@@ -28,16 +31,18 @@ image = modal.Image.debian_slim().pip_install("numpy<2", "torch", "laspy", "lazr
 app = modal.App("treelite-data", image=image)
 
 
-# Intensity quartiles in the authors' example plot. Their intensity is on a 16-bit
-# scale and ours is not, and NormalizeColor just divides by 127.5: the model trained
-# seeing ~200 in that channel and with the raw values it sees ~0.
+# Intensity quartiles in the authors' example plot. Their intensity is on a far larger
+# scale than ours, and NormalizeColor maps it to value / 127.5 - 1 whatever its scale:
+# their sample gives about 200 in that channel, and our raw values give -0.8 to -0.1
+# between our quartiles (24 and 115), -0.6 at the median.
 P25_AUT, P50_AUT, P75_AUT = 21549.0, 25654.0, 27150.0
 
 
 @app.function(volumes={"/inputs": inputs, "/data": data}, timeout=60 * 60)
 def convert(dest="test", scale=None, origin=""):
-    """scale: None leaves the intensity raw; "quartiles" maps it affinely onto the
-    authors' quartiles; "constant" replaces it with their median, which erases the
+    """scale: None leaves the intensity raw; "quartiles" maps it affinely, plot by
+    plot, so that its first and third quartiles match the authors'; "constant"
+    replaces it with their median, which erases the
     information in the channel but leaves it in the range the model expects."""
     import glob
     import os

@@ -1,12 +1,15 @@
 """TreeLite3D inference (Rizaldy et al., RSE 2026) on our 22 plots.
 
 Official Pointcept 1.5.0 image, which is what TreeLite3D is built on.
-The repository is cloned at build time and two touch-ups of naming and
-saving are applied to it (see patch_treelite.py). The weights are the ones
-published by the authors.
+The repository is cloned at build time, pinned to the commit the published runs used
+(COMMIT, below; it has changed since), and two touch-ups of naming and saving are
+applied to it (see patch_treelite.py). The weights are the ones published by the authors.
 
     MODAL_PROFILE=<your-profile> modal run modal/run_treelite.py::probe
     MODAL_PROFILE=<your-profile> modal run --detach modal/run_treelite.py
+    MODAL_PROFILE=<your-profile> modal run modal/run_treelite.py::intensity_check
+
+The exact options of every setting that was scored are in treelite_settings.py.
 
 The tester saves in exp/trees/<exp>/result/ one .npy per plot with the instance label
 of each point, in the order of the input points. When it finishes everything is copied
@@ -23,6 +26,12 @@ EXP = "TREE-UNIFIED_trees_insseg-pointgroup-v1m1-0-spunet-base"
 CFG = "TREE-UNIFIED-insseg-pointgroup-v1m1-0-spunet-base"
 PY = os.environ.get("TL_PY", "/opt/conda/bin/python")
 GPU = os.environ.get("TL_GPU", "T4")
+# TreeLite3D's HEAD when the published runs were made (19 to 25 September 2026). The
+# repository has changed since (from 28 October 2026 on), so it is pinned; the same value
+# is recorded in treelite_settings.py.
+COMMIT = "4035bde43b86b0b08199739f5640b761f2f99b3a"
+# where the local entrypoints leave their files: treelite_output/ under this folder
+ROOT = os.environ.get("TREELEARN_ROOT") or os.path.dirname(os.path.dirname(HERE))
 
 weights = modal.Volume.from_name("treelite-weights")
 data = modal.Volume.from_name("treelite-data")
@@ -40,7 +49,8 @@ image = (
     .entrypoint([])
     .apt_install("git")
     .run_commands(
-        f"git clone --depth 1 https://github.com/aldinorizaldy/TreeLite3D.git {REPO}",
+        f"git clone https://github.com/aldinorizaldy/TreeLite3D.git {REPO}"
+        f" && cd {REPO} && git checkout {COMMIT}",
         # the configuration file of the repository is literally called "... copy.py",
         # and the -c flag of test.sh looks for it without that suffix
         f"cd {REPO}/configs/trees && mv '{CFG} copy.py' '{CFG}.py'",
@@ -95,6 +105,8 @@ def infer(names=None, sample=False, folder="test",
             chosen.append(os.path.basename(f))
     print(f"{len(chosen)} plots: {', '.join(n[:-4] for n in chosen)}")
 
+    # a warm container may still hold the files of its previous run
+    shutil.rmtree(f"{REPO}/exp/trees/{EXP}/result", ignore_errors=True)
     t0 = time.time()
     # the same as scripts/test.sh does, but direct: this way configuration keys can be
     # added on the fly, which test.sh does not allow because it builds the --options alone
@@ -130,8 +142,9 @@ def statistics():
     """Compares the example plot of the authors with one of ours.
 
     It matters because the input features are coordinates plus the three color channels,
-    and NormalizeColor divides them by 127.5 without looking at where they come from. If
-    the scale of the intensity is not alike, the model sees something else.
+    and NormalizeColor maps each of them to value / 127.5 - 1 without looking at where
+    they come from. If the scale of the intensity is not alike, the model sees something
+    else.
     """
     script = """
 import numpy as np, torch, glob, os
@@ -308,10 +321,18 @@ def sweep(thresholds: str = "1,2,3,4,5,6,8,10", folder: str = "test",
     The effective radius is cluster_thresh * voxel_size, with voxel_size 0.05 m: the
     value 1 they come with by default is 5 cm, meant for clouds of thousands of points
     per square meter. They are all launched at once and each one leaves its JSON.
+
+    The 23 settings of the study came from five calls, and treelite_settings.py lists
+    the options each one received:
+        --thresholds 1,2,3,4,5,6,8,10
+        --thresholds 3,4,5,6,8 --suffix _p30 --extra "model.cluster_propose_points=30 model.cluster_min_points=15"
+        --thresholds 3,4,5,6 --suffix _p12 --extra "model.cluster_propose_points=12 model.cluster_min_points=6"
+        --thresholds 4,5,6 --suffix _p20 --extra "model.cluster_propose_points=20 model.cluster_min_points=10"
+        --thresholds 4,5,6 --suffix _p50 --extra "model.cluster_propose_points=50 model.cluster_min_points=25"
     """
     import json
 
-    output = os.path.join(os.path.dirname(os.path.dirname(HERE)), "treelite_output")
+    output = os.path.join(ROOT, "treelite_output")
     os.makedirs(output, exist_ok=True)
     vals = [v.strip() for v in thresholds.split(",") if v.strip()]
     launched = {}
@@ -337,11 +358,128 @@ def extract(folder: str = "test", data: str = "test", output: str = ""):
     import json
 
     det = detections.remote(folder, data)
-    root = os.path.dirname(os.path.dirname(HERE))
-    path = os.path.join(root, "treelite_output",
+    path = os.path.join(ROOT, "treelite_output",
                         output or f"detections_{folder}.json")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:
         json.dump(det, f)
     n = sum(len(d.get("x", [])) for d in det.values())
     print(f"{len(det)} plots, {n} instances -> {path}")
+
+
+@app.function(volumes=VOLS, timeout=60 * 10, cpu=2, memory=16384)
+def intensity_statistics(folder="test"):
+    """Quartiles of the intensity channel: ours over all plots, and the authors' sample."""
+    script = """
+import glob, json
+import numpy as np, torch
+def channel(f):
+    return np.asarray(torch.load(f)["color"])[:, 0]
+def quartiles(v):
+    return [round(float(x), 1) for x in np.percentile(v, [25, 50, 75])]
+ours = [channel(f) for f in sorted(glob.glob("/data/FOLDER/*.pth"))]
+medians = [float(np.median(v)) for v in ours]
+pooled = np.concatenate(ours)
+sample = np.concatenate([channel(f) for f in sorted(glob.glob("/weights/sample/*.pth"))])
+print("JSON" + json.dumps(dict(
+    folder="FOLDER", plots=len(ours), points=int(len(pooled)), quartiles=quartiles(pooled),
+    plot_medians_min_median_max=[min(medians), float(np.median(medians)), max(medians)],
+    authors_sample_quartiles=quartiles(sample))))
+"""
+    import json
+    import subprocess
+    r = subprocess.run([PY, "-c", script.replace("FOLDER", folder)],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-3000:]
+    line = [l for l in r.stdout.splitlines() if l.startswith("JSON")][0]
+    return json.loads(line[4:])
+
+
+# The runs of the intensity check: label -> (setting, data folder, outputs folder). The
+# outputs folders are those of the runs scored in results/treelite_intensity.json: t1 and
+# t4_p30 are the sweep's runs of 19 September 2026; test, test_iqr and test_cte are a
+# separate batch of the released setting from the same day, named after their data
+# folder as main() names them; the int_ folders are the runs of 27 December 2026.
+INTENSITY_RUNS = {
+    "released_raw": ("t1", "test", "t1"),
+    "released_raw_batch": ("t1", "test", "test"),
+    "released_quartiles": ("t1", "test_iqr", "test_iqr"),
+    "released_constant": ("t1", "test_cte", "test_cte"),
+    "t4_p30_raw": ("t4_p30", "test", "t4_p30"),
+    "t4_p30_raw_repeat": ("t4_p30", "test", "int_t4_p30_raw"),
+    "t4_p30_quartiles": ("t4_p30", "test_iqr", "int_t4_p30_iqr"),
+    "t4_p30_constant": ("t4_p30", "test_cte", "int_t4_p30_cte"),
+}
+
+
+@app.local_entrypoint()
+def intensity_check(overwrite: bool = False):
+    """TreeLite3D with its intensity channel rescaled, under both scored settings.
+
+    The model reads intensity, number of returns and return number, and the converter
+    passes them raw. The check runs the released setting and t4_p30 on three versions of
+    the same clouds, written beforehand by prepare_treelite_data.py:
+        modal run modal/prepare_treelite_data.py                                  # test
+        modal run modal/prepare_treelite_data.py --dest test_iqr --scale quartiles
+        modal run modal/prepare_treelite_data.py --dest test_cte --scale constant
+    Each setting is also run twice on the raw clouds. Two runs of one input differ,
+    because TreeLite3D's tester keeps one random point per 0.12 m cell before predicting
+    and its configuration sets no random seed; that difference is the yardstick.
+
+    INTENSITY_RUNS names the outputs folder of each run. A folder already in the outputs
+    volume is read as it is, so the runs that were scored are never redone; a missing one
+    is run first. The September batch of the released setting passed no options, which
+    is its released configuration (cluster_thresh=1); a missing one is run here with
+    model.cluster_thresh=1, the same thing. The runs of 27 December 2026 were made with a
+    working copy of this function that read the same volumes under older file names.
+
+    The detections and the statistics of the intensity channel go to
+    treelite_output/intensity_check/ (the detections carry coordinates and are not
+    committed). A file already there is kept unless --overwrite is given.
+    analysis/treelite_intensity.py scores them.
+    """
+    import json
+    import sys
+
+    sys.path.insert(0, HERE)
+    from treelite_settings import CHOSEN, COMMIT as SETTINGS_COMMIT, RELEASED, SETTINGS
+
+    assert SETTINGS_COMMIT == COMMIT, "treelite_settings.py and this runner disagree"
+    assert {run[0] for run in INTENSITY_RUNS.values()} == {RELEASED, CHOSEN}
+    output = os.path.join(ROOT, "treelite_output", "intensity_check")
+    os.makedirs(output, exist_ok=True)
+
+    stats = os.path.join(output, "intensity_statistics.json")
+    if overwrite or not os.path.exists(stats):
+        values = intensity_statistics.remote()  # before opening, so a failure leaves no empty file
+        with open(stats, "w") as f:
+            json.dump(values, f, indent=2)
+
+    present = {e.path.strip("/") for e in outputs.listdir("/")}
+    missing = {label: run for label, run in INTENSITY_RUNS.items() if run[2] not in present}
+    for label, (setting, folder, out) in INTENSITY_RUNS.items():
+        state = "to run" if label in missing else "already in the volume"
+        print(f"{label:20} {setting:7} on {folder:9} -> {out:15} {state}")
+    handles = {label: infer.spawn(None, False, folder, SETTINGS[setting], out)
+               for label, (setting, folder, out) in missing.items()}
+    for label, h in handles.items():
+        code, copied = h.get()
+        # infer copies whatever the tester saved even if its final step fails, so the
+        # extraction below, which needs every plot, is the real check
+        assert copied, f"{label}: the tester saved nothing (code {code})"
+        if code:
+            print(f"{label}: the tester returned code {code}")
+
+    n_plots = sum(e.path.endswith(".pth") for e in data.listdir("/test"))
+    for label, (setting, folder, out) in INTENSITY_RUNS.items():
+        path = os.path.join(output, f"detections_{label}.json")
+        if os.path.exists(path) and not overwrite and label not in missing:
+            print(f"{label:20} kept, {path} exists")
+            continue
+        det = detections.remote(out, folder)
+        bad = [k for k, d in det.items() if "error" in d]
+        assert len(det) == n_plots and not bad, f"{label}: {len(det)} plots, errors {bad}"
+        with open(path, "w") as f:
+            json.dump(det, f)
+        n = sum(len(d.get("x", [])) for d in det.values())
+        print(f"{label:20} {len(det)} plots, {n} instances")

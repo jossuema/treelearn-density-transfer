@@ -12,13 +12,15 @@ e1_dets_*.csv
 *.ply
 
 # Model output and viewer data: these carry tree coordinates.
-# Matched by pattern rather than by name, so a rename cannot quietly expose them.
+# Matched by pattern rather than by name, and at any depth, so a rename or a copy into
+# another folder cannot quietly expose them.
 *_output/
 *_output_*/
 output_*/
+intensity_check/
 viewer/data/
-/all_detections.json
-/detections_*.json
+all_detections.json
+detections_*.json
 thinning_detections_*.json
 /ff3d_evaluation.json
 /sat_evaluation.json

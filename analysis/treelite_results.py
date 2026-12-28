@@ -25,6 +25,7 @@ BASE = os.path.dirname(HERE)
 ROOT = os.environ.get("TREELEARN_ROOT") or os.path.dirname(BASE)
 sys.path.insert(0, os.path.join(BASE, "modal"))
 from evaluation_core import draw_plots, reference, region, SITES  # noqa: E402
+from treelite_settings import COMMIT, SETTINGS  # noqa: E402
 
 OUTPUT = os.path.join(ROOT, "treelite_output")
 D = 3.5
@@ -122,6 +123,11 @@ def main():
     print(f"{len(settings)} settings tried; best over the 22 plots: {best}\n")
 
     output = {"tunings_tested": sorted(settings), "best": best, "D": D}
+    # The exact options each setting was run with, and the TreeLite3D commit.
+    missing = sorted(set(settings) - set(SETTINGS))
+    assert not missing, f"settings without recorded options: {missing}"
+    output["treelite_commit"] = COMMIT
+    output["options"] = {e: SETTINGS[e] for e in sorted(settings)}
     # The whole sweep surface, not just its winner: this is what the study means
     # by "sweeping the linking radius and minimum proposal size".
     # Per plot with the published settings. n_instances is what the model returned,
